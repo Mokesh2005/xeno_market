@@ -1,0 +1,92 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id          String   @id @default(uuid())
+  storeDomain String   @unique // e.g. "my-shop.myshopify.com"
+  accessToken String?  // Encrypt this in production
+  scope       String?
+  shopName    String?
+  email       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  products    Product[]
+  orders      Order[]
+  customers   Customer[]
+  customEvents CustomEvent[]
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  shopifyId   String   // Storing as String to avoid BigInt issues in JS
+  title       String
+  vendor      String?
+  productType String?
+  
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, shopifyId])
+}
+
+model Customer {
+  id          String   @id @default(uuid())
+  shopifyId   String
+  email       String?
+  firstName   String?
+  lastName    String?
+  totalSpent  Decimal  @default(0.0)
+  ordersCount Int      @default(0)
+  currency    String?
+  
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, shopifyId])
+}
+
+model Order {
+  id          String   @id @default(uuid())
+  shopifyId   String
+  orderNumber Int?
+  totalPrice  Decimal  @default(0.0)
+  currency    String?
+  financialStatus String?
+  
+  processedAt DateTime?
+  
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, shopifyId])
+}
+
+model CustomEvent {
+  id          String   @id @default(uuid())
+  eventType   String   // e.g., 'cart_abandoned', 'checkout_started'
+  payload     Json?    // Store full details
+  
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  
+  createdAt   DateTime @default(now())
+}
